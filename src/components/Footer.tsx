@@ -1,7 +1,7 @@
 import { NavLink } from "react-router";
 import { ArrowUp, Home, Info, Library, type LucideIcon } from "lucide-react";
 import { siGithub } from "simple-icons";
-import { cn, formatPersianDate } from "@/lib/utils";
+import { cn, faDigits, formatPersianDate } from "@/lib/utils";
 import data from "@/lib/data";
 import { siteConfig } from "@/config/site";
 
@@ -15,6 +15,10 @@ export function Footer() {
           <div className="flex flex-row items-center justify-between gap-3 py-3.5 text-xs">
             <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center sm:text-right">
               <span>آخرین به‌روزرسانی: {lastUpdated}</span>
+              <span aria-hidden="true" className="text-muted-foreground/40">
+                •
+              </span>
+              <span>ورژن: {faDigits(data.meta.version)}</span>
               <span aria-hidden="true" className="text-muted-foreground/40">
                 •
               </span>
