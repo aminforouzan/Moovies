@@ -136,6 +136,11 @@ export const FILTERS_UI = [
     title: "جدید اضافه شده",
     filter_type: "switch",
   },
+  {
+    key_in_filters: "updated",
+    title: "آپدیت شده",
+    filter_type: "switch",
+  },
 ] satisfies FiltersUIData[];
 
 export const DEFAULT_SORT: SortTypes = {

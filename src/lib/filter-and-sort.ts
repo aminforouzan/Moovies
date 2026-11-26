@@ -35,6 +35,8 @@ export function filterAndSortTitles(
     filters.imdb_rate_range.high,
   ];
   const [lowYear, highYear] = [filters.year_range.low, filters.year_range.high];
+  const hasNarrowedYearRange =
+    lowYear > meta.min_year || highYear < meta.max_year;
   const [lowRuntime, highRuntime] = [
     filters.runtime_range.low,
     filters.runtime_range.high,
@@ -43,6 +45,7 @@ export function filterAndSortTitles(
   const filtered = titles.filter((item) => {
     // new added
     if (filters.new_added && !isNewlyAdded(item, meta)) return false;
+    if (filters.updated && !item.updated) return false;
     // search query
     if (query.length > 0 && !item.title.toLowerCase().includes(query)) {
       return false;
@@ -80,9 +83,11 @@ export function filterAndSortTitles(
     // num of rate check
     if (item.imdb_rate < lowRate || item.imdb_rate > highRate) return false;
     // year check
-    if (item.year != null) {
+    if (item.year == null) {
+      if (hasNarrowedYearRange) return false;
+    } else {
       const { start, end } = parseYear(item.year, meta);
-      if (start < lowYear || end > highYear) return false;
+      if (!(start >= lowYear && end <= highYear)) return false;
     }
     // runtime check
     if (item.runtime != null) {

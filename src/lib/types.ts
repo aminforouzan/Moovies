@@ -59,6 +59,7 @@ export interface TitleRecord {
   runtime: number | null;
   genres: string[];
   version_added: string;
+  updated: boolean;
 }
 
 export interface SiteMeta {
@@ -85,6 +86,7 @@ export interface SiteDataFile {
 }
 export interface TitleChunkEntry {
   imdb_code: string;
+  updated_notes?: string[];
   /** `MovieLink[]` for movies, `SeriesLink[]` for series */
   links: MovieLink[] | SeriesLink[];
   /** comma separated names, null when unknown */
@@ -102,6 +104,7 @@ export type TitleChunkFile = TitleChunkEntry[];
 
 interface TitleDetailsBase {
   imdb_code: string;
+  updated_notes: string[];
   director: string | null;
   writer: string | null;
   actors: string | null;
@@ -130,6 +133,7 @@ type FilterRange = {
 
 export interface FiltersObj {
   new_added: boolean;
+  updated: boolean;
   search_query: string;
   invalid?: boolean;
   imdb_votes_range: FilterRange;
@@ -231,7 +235,7 @@ export type FilterPillUI = {
 export type ExpandableFilters = FilterCheckBoxUI | FilterRangeUI | FilterPillUI;
 
 export interface FilterSwitchUI {
-  key_in_filters: "new_added";
+  key_in_filters: "new_added" | "updated";
   filter_type: "switch";
   title: string;
 }
@@ -242,7 +246,7 @@ export type DraftFiltersAction<
   K extends FilterCheckBoxKeys = FilterCheckBoxKeys,
 > =
   | { type: "RESET_DRAFT_FILTERS" }
-  | { type: "SET_NEW_ADDED"; payload: boolean }
+  | { type: "SET_SWITCH"; key: FilterSwitchUI["key_in_filters"]; payload: boolean }
   | {
       type: "TOGGLE_CHECKBOX";
       payload: {

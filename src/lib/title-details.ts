@@ -59,6 +59,7 @@ export function toTitleDetails(
 ): TitleDetails {
   const base = {
     imdb_code: entry.imdb_code,
+    updated_notes: entry.updated_notes ?? [],
     director: entry.director,
     writer: entry.writer,
     actors: entry.actors,

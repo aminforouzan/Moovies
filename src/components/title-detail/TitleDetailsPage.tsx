@@ -48,6 +48,22 @@ export function TitleDetailsPage({ record, details }: TitleDetailsPageProps) {
       <div className="mx-auto flex w-full max-w-250 flex-col gap-6 px-3 py-6 md:px-4 md:py-8">
         <TitleHero record={record} details={details} />
 
+        {record.updated && details.updated_notes.length > 0 && (
+          <section
+            aria-labelledby="update-notes-heading"
+            className="rounded-xl border border-teal-200 bg-teal-50 p-4 text-teal-950 shadow-sm md:p-6 dark:border-teal-800 dark:bg-teal-950/50 dark:text-teal-100"
+          >
+            <h2 id="update-notes-heading" className="font-bold">
+              تغییرات این آپدیت
+            </h2>
+            <ul className="mt-2 list-disc space-y-1 ps-5 text-sm leading-7 marker:text-teal-700 dark:marker:text-teal-300">
+              {details.updated_notes.map((note) => (
+                <li key={note}>{note}</li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {details.title_type === "series" ? (
           <SeriesDownloadLinks links={details.links} />
         ) : (

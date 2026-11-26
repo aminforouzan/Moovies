@@ -9,8 +9,7 @@ What it does, in order
                                    runtimeMinutes, genres
               title.ratings.tsv -> averageRating, numVotes
  4. DIFF    against the previous data
-            to stamp `version_added` per title, and to derive this run's
-            version by bumping the previous one (1.0 -> 1.1 -> 1.2 ...).
+            to stamp version_added and detect release-specific update notes.
  5. OMDb    fetch director/writer/actors/plot + download posters.
             Rate limited PER API KEY, cached per title, resumable across
             days. List as many keys as you like in _pipeline/omdb_key.txt -
@@ -56,6 +55,7 @@ import urllib.request
 from collections import Counter
 from datetime import date
 from pathlib import Path
+from typing import NamedTuple
 
 # =====================================================================
 # CONFIG
@@ -68,7 +68,7 @@ ARCHIVE_HTML = BASE_DIR / "One Page Archive.html"
 BASICS_TSV = BASE_DIR / "title.basics.tsv"
 RATINGS_TSV = BASE_DIR / "title.ratings.tsv"
 
-# previous state of the world, used only to compute `version_added`
+# Published catalog and chunk manifest used as the release baseline.
 DATA_JSON = BASE_DIR.parent / "src/assets/data.json"
 
 # ---- outputs --------------------------------------------------------
@@ -94,9 +94,8 @@ OMDB_KEY_FILE = PIPELINE_DIR / "omdb_key.txt"
 # The version is NOT hardcoded. Every run reads the version of the previous
 # data.json and bumps its minor part (1.0 -> 1.1 -> 1.2 -> ...). Titles that
 # are new in the archive HTML get that new version; titles that already
-# existed keep the version_added they were first seen with. If a run adds no
-# new title, the version does not move (re-running on the same HTML is
-# idempotent).
+# existed keep the version_added they were first seen with. Rebuilding the
+# same published archive content keeps the release and its notes.
 DEFAULT_BASELINE_VERSION = "1.0"  # used only when no previous data.json exists
 
 CHUNK_COUNT = 128
@@ -413,40 +412,121 @@ def bump_minor(version):
     return f"{major}.{minor + 1}"
 
 
-def load_baseline():
-    """The previous state of the world, used for versioning.
+class UpdateEvent(NamedTuple):
+    kind: str
+    season: int | None
+    category: str = ""
+    label: str = ""
 
-    Returns (baseline, previous_version) where baseline maps
-    imdb_code -> version_added.
+    def sentence(self):
+        season_text = ""
+        if self.season is not None:
+            number = str(self.season).translate(PERSIAN_DIGITS)
+            season_text = f"فصل {number}"
+        if self.kind == "season":
+            return f"{season_text} اضافه شد."
+        category = CATEGORY_NAMES[self.category]
+        if season_text:
+            if self.category == "dub":
+                category += "ٔ"
+            category += f" {season_text}"
+        version = f"نسخهٔ {category}"
+        if self.kind == "quality":
+            return f"کیفیت {self.label} برای {version} اضافه شد."
+        return f"{version} اضافه شد."
 
-    Prefers data.json (it carries version info). Falls back to the legacy
-    final_all_data.json, which has none - its titles are therefore treated as
-    belonging to DEFAULT_BASELINE_VERSION.
-    """
-    if DATA_JSON.exists():
-        try:
-            raw = json.loads(DATA_JSON.read_text(encoding="utf-8"))
-            items = raw.get("titles", []) if isinstance(raw, dict) else raw
-            previous_version = (
-                raw.get("meta", {}).get("version")
-                if isinstance(raw, dict)
-                else None
-            ) or DEFAULT_BASELINE_VERSION
-            baseline = {}
-            for item in items:
-                code = item.get("imdb_code")
-                if code:
-                    baseline[code] = item.get("version_added") or previous_version
-            if baseline:
-                print(f"  baseline: {DATA_JSON.name} "
-                      f"({len(baseline)} titles, version {previous_version})")
-                return baseline, previous_version
-        except (json.JSONDecodeError, OSError):
-            pass
 
-    print(f"  baseline: none found - every title will be treated as new "
-          f"(starting at {bump_minor(DEFAULT_BASELINE_VERSION)})")
-    return {}, DEFAULT_BASELINE_VERSION
+PERSIAN_DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
+CATEGORY_NAMES = {"dub": "دوبله", "sub": "زیرنویس‌دار", "nosub": "بدون زیرنویس"}
+
+
+def link_coverage(record):
+    """season (None for movies) -> language category -> normalized/display labels."""
+    coverage = {}
+    def add(season, category, links):
+        for link in links:
+            labels = coverage.setdefault(season, {}).setdefault(category, {})
+            display = link["resolution"].strip()
+            labels.setdefault(" ".join(display.casefold().split()), display)
+
+    if record["title_type"] == "movie":
+        for link in record["links"]:
+            add(None, link["type"], [link])
+    else:
+        for group in record["links"]:
+            for season in group["seasons"]:
+                add(int(season["season"]), group["type"], season["links"])
+    return coverage
+
+
+def update_events(previous, current):
+    """Compare only like-for-like returning titles. New categories seed quality labels."""
+    if previous is None or previous["title_type"] != current["title_type"]:
+        return
+    old = link_coverage(previous)
+    new = link_coverage(current)
+    for season in sorted(new):
+        before = old.get(season, {})
+        after = new[season]
+        if season is not None and season not in old:
+            yield UpdateEvent("season", season)
+        for category in ("dub", "sub"):
+            if category in after and category not in before:
+                yield UpdateEvent(category, season, category)
+        for category in CATEGORY_NAMES:
+            if category in before and category in after:
+                labels = after[category]
+                for key in sorted(labels.keys() - before[category].keys()):
+                    yield UpdateEvent("quality", season, category, labels[key])
+
+
+def compare_updates(previous, records):
+    notes = {}
+    counts = Counter()
+    for record in records:
+        code = record["imdb_code"]
+        events = list(update_events(previous.get(code), record))
+        if events:
+            notes[code] = [event.sentence() for event in events]
+            counts.update((record["title_type"], event.kind, event.category)
+                          for event in events)
+    print(f"  {len(notes)} updated titles, {sum(counts.values())} notes")
+    for group, count in sorted(counts.items()):
+        print("   ", *group, count)
+    return notes
+
+
+def read_published():
+    if not DATA_JSON.exists():
+        return {}, [], {}
+    raw = json.loads(DATA_JSON.read_text(encoding="utf-8"))
+    if isinstance(raw, list):  # legacy catalog with no chunk manifest
+        return {}, raw, {}
+    meta, titles = raw["meta"], raw["titles"]
+    entries = {}
+    for filename in meta["chunk_files"]:
+        for entry in json.loads((CHUNKS_DIR / filename).read_text(encoding="utf-8")):
+            code = entry["imdb_code"]
+            if code in entries:
+                raise ValueError(f"Duplicate published chunk entry: {code}")
+            entries[code] = entry
+    if len(titles) != len(entries) or entries.keys() != {t["imdb_code"] for t in titles}:
+        raise ValueError("Published catalog and chunk IDs disagree")
+    return meta, titles, entries
+
+
+def published_records(titles, entries):
+    return {t["imdb_code"]: {**t, "links": entries[t["imdb_code"]]["links"]}
+            for t in titles}
+
+
+def same_archive(previous, records):
+    fields = ("title_type", "dubbed", "subtitle", "nosub", "links")
+    return len(previous) == len(records) and all(
+        r["imdb_code"] in previous and
+        all(previous[r["imdb_code"]][f] == r[f] for f in fields)
+        for r in records
+    )
 
 
 # =====================================================================
@@ -566,7 +646,7 @@ def write_data_json(meta, titles):
     os.replace(tmp, DATA_JSON)
 
 
-def write_chunks(titles, links_by_code, omdb):
+def write_chunks(titles, links_by_code, omdb, notes):
     """ [CHUNK_COUNT] chunk files, keyed by imdb_code % [CHUNK_COUNT].
 
     Each entry: imdb_code + links + the OMDb fields (director/writer/actors/plot).
@@ -585,6 +665,7 @@ def write_chunks(titles, links_by_code, omdb):
                 "writer": extra.get("writer"),
                 "actors": extra.get("actors"),
                 "plot": extra.get("plot"),
+                **({"updated_notes": notes[code]} if code in notes else {}),
             }
         )
 
@@ -1389,7 +1470,16 @@ def main(argv=None):
 
     # ---- 3. version diff ----
     print("[4/5] computing version_added ...")
-    baseline, baseline_version = load_baseline()
+    published_meta, published_titles, entries = read_published()
+    baseline_version = published_meta.get("version", DEFAULT_BASELINE_VERSION)
+    baseline = {t["imdb_code"]: t.get("version_added") or baseline_version
+                for t in published_titles}
+    previous = published_records(published_titles, entries) if entries else {}
+    repeat = bool(published_meta) and same_archive(previous, records)
+    if repeat:
+        notes = {code: e["updated_notes"] for code, e in entries.items() if e.get("updated_notes")}
+    else:
+        notes = compare_updates(previous, records)
     new_version = bump_minor(baseline_version)
 
     titles, links_by_code, stats, unmatched, no_rating = build_titles(
@@ -1397,8 +1487,10 @@ def main(argv=None):
     )
     print(f"  existing (v{baseline_version}): {stats['existing']}   "
           f"new (v{new_version}): {stats['new']}")
-    if stats["new"] == 0:
-        print(f"  no new titles in this HTML - version stays at {baseline_version}")
+    for title in titles:
+        title["updated"] = title["imdb_code"] in notes
+    if repeat:
+        print(f"  same archive - retaining release {baseline_version} and its notes")
     if unmatched:
         print(f"  !! {len(unmatched)} titles not found in title.basics.tsv "
               f"(HTML fallback used):")
@@ -1415,10 +1507,9 @@ def main(argv=None):
     # ---- 5. write outputs ----
     print("\nwriting outputs ...")
     omdb = load_all_omdb(titles)
-    # if this run added nothing, the version does not move
-    final_version = new_version if stats["new"] else baseline_version
+    final_version = baseline_version if repeat else new_version
     meta = build_meta(titles, final_version)
-    chunk_files, chunk_sizes = write_chunks(titles, links_by_code, omdb)
+    chunk_files, chunk_sizes = write_chunks(titles, links_by_code, omdb, notes)
     meta["chunk_files"] = chunk_files
     write_data_json(meta, titles)
     remove_superseded_chunks(chunk_files)

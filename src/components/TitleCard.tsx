@@ -54,6 +54,9 @@ export function TitleCard({ data }: { data: TitleRecord }) {
           {isNewlyAdded(data, siteData.meta) && (
             <Badge className="absolute top-3 right-3">جدید</Badge>
           )}
+          {data.updated && (
+            <Badge variant="updated" className="absolute top-3 right-3">آپدیت شده</Badge>
+          )}
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[13%] bg-linear-to-t from-black/70 via-black/55 to-transparent"></div>
           <div className="absolute bottom-0 z-20 flex w-full justify-between p-3">
             <div className="flex gap-x-1.5">

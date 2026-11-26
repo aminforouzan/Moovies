@@ -13,6 +13,7 @@ const badgeVariants = cva(
         secondary:
           "bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90",
         muted: "bg-muted text-foreground",
+        updated: "bg-teal-800 text-white dark:bg-teal-200 dark:text-teal-950",
         "primary-soft": "bg-primary-soft text-primary-soft-foreground",
         destructive:
           "bg-destructive text-white [a&]:hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60",

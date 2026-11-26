@@ -162,7 +162,12 @@ function ModalMain({ expandedFilter, setExpandedFilter }: ModalMainProps) {
       {FILTERS_UI.map((filter, idx) => {
         switch (filter.filter_type) {
           case "switch":
-            return <FilterSwitch key={idx} filter={filter} />;
+            return (
+              <div key={filter.key_in_filters + idx}>
+                <FilterSwitch filter={filter} />
+                {idx < FILTERS_UI.length - 1 && <HorizontalDivider color="bg-border" />}
+              </div>
+            );
           case "check_box": {
             return (
               <div key={idx}>

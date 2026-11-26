@@ -48,6 +48,9 @@ export function TitleHomeCard({
         {isNewlyAdded(data, siteData.meta) && (
           <Badge className="absolute top-3 right-3">جدید</Badge>
         )}
+        {data.updated && (
+          <Badge variant="updated" className="absolute top-3 right-3">آپدیت شده</Badge>
+        )}
       </div>
       <p
         className="line-clamp-3 p-2 text-sm font-medium group-hover:underline"

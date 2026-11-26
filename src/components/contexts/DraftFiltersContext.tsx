@@ -77,8 +77,8 @@ function draftFiltersReducer(
   const stateCopy = structuredClone(state);
 
   switch (action.type) {
-    case "SET_NEW_ADDED":
-      stateCopy.new_added = action.payload;
+    case "SET_SWITCH":
+      stateCopy[action.key] = action.payload;
       return stateCopy;
     case "RESET_DRAFT_FILTERS": {
       return createDefaultFilters(meta);

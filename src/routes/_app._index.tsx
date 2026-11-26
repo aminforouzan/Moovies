@@ -13,7 +13,8 @@ import {
 import type { SiteMeta, TitleRecord } from "@/lib/types";
 import { loadSiteData } from "@/lib/load-site-data";
 import { filterAndSortTitles } from "@/lib/filter-and-sort";
-import { createDefaultFilters } from "@/lib/data-table-url";
+import { createDefaultFilters, stateToSearchParams } from "@/lib/data-table-url";
+import { genreLabel } from "@/lib/genres";
 import type { DataTableState } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -22,19 +23,24 @@ import { faNumber } from "@/lib/utils";
 
 type HomeData = {
   meta: SiteMeta;
+  recentYearQuery: string;
   newlyAdded: TitleRecord[];
+  updatedMovies: TitleRecord[];
+  updatedSeries: TitleRecord[];
   section1: TitleRecord[];
   section2: TitleRecord[];
-  section3: TitleRecord[];
-  section4: TitleRecord[];
-  section5: TitleRecord[];
-  section6: TitleRecord[];
+  genreSections: Array<{ genre: string; items: TitleRecord[]; moreTo: string }>;
 };
 
 export function clientLoader() {
   const siteData: Promise<HomeData> = loadSiteData().then((site) => {
     const meta = site.meta;
     const currentYear = meta.max_year;
+    const recentYearRange = {
+      low: Math.max(meta.min_year, currentYear - 5),
+      high: currentYear,
+    };
+    const recentYearQuery = `year=${recentYearRange.low}-${recentYearRange.high}`;
 
     function stateFor(
       filters: Partial<DataTableState["filters"]>,
@@ -47,7 +53,15 @@ export function clientLoader() {
       };
     }
 
-    const newlyAdded = filterAndSortTitles(site, stateFor({ new_added: true })).slice(0, 9);
+    const newlyAdded = filterAndSortTitles(
+      site, stateFor({ new_added: true, year_range: recentYearRange }),
+    ).slice(0, 9);
+    const updatedMovies = filterAndSortTitles(
+      site, stateFor({ updated: true, list_type: ["movie"], year_range: recentYearRange }),
+    ).slice(0, 9);
+    const updatedSeries = filterAndSortTitles(
+      site, stateFor({ updated: true, list_type: ["series"], year_range: recentYearRange }),
+    ).slice(0, 9);
     const yearFilter = { year_range: { low: currentYear, high: currentYear } };
     const section1State = stateFor({ ...yearFilter, list_type: ["movie"] });
     const section1 = filterAndSortTitles(site, section1State).slice(0, 9);
@@ -55,47 +69,42 @@ export function clientLoader() {
     const section2State = stateFor({ ...yearFilter, list_type: ["series"] });
     const section2 = filterAndSortTitles(site, section2State).slice(0, 9);
 
-    const section3State = {
-      ...stateFor({
-        year_range: { low: currentYear - 10, high: currentYear },
-        imdb_votes_range: { low: 200000, high: meta.max_vote_count },
-        genres: ["Action"],
-      }),
-      sort: { type: "most-score", label: "بیش‌ترین‌ امتیاز" },
-    } as DataTableState;
-    const section3 = filterAndSortTitles(site, section3State).slice(0, 9);
+    const decadeYearRange = {
+      low: Math.max(meta.min_year, currentYear - 10),
+      high: currentYear,
+    };
+    const availableGenres = [...new Set(meta.all_genres)];
+    const genreSections: HomeData["genreSections"] = [];
 
-    const section4State = {
-      ...stateFor({
-        year_range: { low: currentYear - 10, high: currentYear },
-        imdb_votes_range: { low: 150000, high: meta.max_vote_count },
-        genres: ["Romance"],
-      }),
-      sort: { type: "most-score", label: "بیش‌ترین‌ امتیاز" },
-    } as DataTableState;
-    const section4 = filterAndSortTitles(site, section4State).slice(0, 9);
+    while (genreSections.length < 3 && availableGenres.length > 0) {
+      const index = Math.floor(Math.random() * availableGenres.length);
+      const [genre] = availableGenres.splice(index, 1);
+      const state = stateFor({
+        year_range: decadeYearRange,
+        genres: [genre],
+      });
+      state.sort = { type: "most-score", label: "بیش‌ترین‌ امتیاز" };
+      const defaultVotes = state.filters.imdb_votes_range;
+      state.filters.imdb_votes_range = {
+        low: 50000,
+        high: defaultVotes.high,
+      };
 
-    const section5State = {
-      ...stateFor({
-        year_range: { low: currentYear - 10, high: currentYear },
-        imdb_votes_range: { low: 150000, high: meta.max_vote_count },
-        genres: ["Horror"],
-      }),
-      sort: { type: "most-score", label: "بیش‌ترین‌ امتیاز" },
-    } as DataTableState;
-    const section5 = filterAndSortTitles(site, section5State).slice(0, 9);
+      let items = filterAndSortTitles(site, state).slice(0, 9);
+      if (items.length === 0) {
+        state.filters.imdb_votes_range = defaultVotes;
+        items = filterAndSortTitles(site, state).slice(0, 9);
+      }
+      if (items.length === 0) continue;
 
-    const section6State = {
-      ...stateFor({
-        year_range: { low: currentYear - 10, high: currentYear },
-        imdb_votes_range: { low: 150000, high: meta.max_vote_count },
-        genres: ["Crime"],
-      }),
-      sort: { type: "most-score", label: "بیش‌ترین‌ امتیاز" },
-    } as DataTableState;
-    const section6 = filterAndSortTitles(site, section6State).slice(0, 9);
+      genreSections.push({
+        genre,
+        items,
+        moreTo: `/archive?${stateToSearchParams(state, meta)}`,
+      });
+    }
 
-    return { meta, newlyAdded, section1, section2, section3, section4, section5, section6 };
+    return { meta, recentYearQuery, newlyAdded, updatedMovies, updatedSeries, section1, section2, genreSections };
   });
   return { siteData };
 }
@@ -163,8 +172,22 @@ export default function HomeRoute() {
               <Section
                 title="جدید اضافه شده"
                 items={data.newlyAdded}
-                moreTo="/archive?new-added=true&sort=most-vote"
+                moreTo={`/archive?new-added=true&${data.recentYearQuery}&sort=most-vote`}
               />
+              {data.updatedMovies.length > 0 && (
+                <Section
+                  title="فیلم‌های آپدیت شده"
+                  items={data.updatedMovies}
+                  moreTo={`/archive?updated=true&type=movie&${data.recentYearQuery}&sort=most-vote`}
+                />
+              )}
+              {data.updatedSeries.length > 0 && (
+                <Section
+                  title="سریال‌های آپدیت شده"
+                  items={data.updatedSeries}
+                  moreTo={`/archive?updated=true&type=series&${data.recentYearQuery}&sort=most-vote`}
+                />
+              )}
               <Section
                 title={`فیلم‌های ${data.meta.max_year}`}
                 items={data.section1}
@@ -175,26 +198,14 @@ export default function HomeRoute() {
                 items={data.section2}
                 moreTo={`/archive?type=series&year=${data.meta.max_year}-${data.meta.max_year}`}
               />
-              <Section
-                title="برترین‌های اکشن دهه اخیر"
-                items={data.section3}
-                moreTo={`/archive?genres=Action&votes=200000-${data.meta.max_vote_count}&year=${data.meta.max_year - 10}-${data.meta.max_year}&sort=most-score`}
-              />
-              <Section
-                title="برترین‌های عاشقانه دهه اخیر"
-                items={data.section4}
-                moreTo={`/archive?genres=Romance&votes=150000-${data.meta.max_vote_count}&year=${data.meta.max_year - 10}-${data.meta.max_year}&sort=most-score`}
-              />
-              <Section
-                title="برترین‌های ترسناک دهه اخیر"
-                items={data.section5}
-                moreTo={`/archive?genres=Horror&votes=150000-${data.meta.max_vote_count}&year=${data.meta.max_year - 10}-${data.meta.max_year}&sort=most-score`}
-              />
-              <Section
-                title="برترین‌های جنایی دهه اخیر"
-                items={data.section6}
-                moreTo={`/archive?genres=Crime&votes=150000-${data.meta.max_vote_count}&year=${data.meta.max_year - 10}-${data.meta.max_year}&sort=most-score`}
-              />
+              {data.genreSections.map(({ genre, items, moreTo }) => (
+                <Section
+                  key={genre}
+                  title={`برترین‌های ${genreLabel(genre)} دهه اخیر`}
+                  items={items}
+                  moreTo={moreTo}
+                />
+              ))}
 
               <section className="mt-4 mb-8 flex flex-row items-center justify-between gap-4 rounded-2xl border bg-muted p-3 sm:p-6">
                 <div className="flex flex-col gap-1">

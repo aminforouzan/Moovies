@@ -23,7 +23,11 @@ export function FilterSwitch({ filter }: { filter: FilterSwitchUI }) {
           id={id}
           checked={filters[filter.key_in_filters]}
           onCheckedChange={(checked) =>
-            dispatch({ type: "SET_NEW_ADDED", payload: checked })
+            dispatch({
+              type: "SET_SWITCH",
+              key: filter.key_in_filters,
+              payload: checked,
+            })
           }
         />
       </Label>
