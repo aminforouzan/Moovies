@@ -21,7 +21,10 @@ All changes and upcoming features for Moovies.
 - Added about 5,000 new titles.
 - Updated all download links.
 - Fixed title pages showing old link, because of cached chunk files after a data update.
-- add "latest added" filter to archive datatable and a new section in home to show latest added titles to archive 
+- Added "latest added" filter to archive datatable and a new section in home to show latest added titles.
+- Added "new" badge to titles posters that are added with last update
+- Introduced "Updated" state for titles. Added "Updated" filter to datatable and "Updated" badge for titles posters.
+- Added Updated titles details in each title page
 
 ### v1.0.0 (2026-11-2)
 
