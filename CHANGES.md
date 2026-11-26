@@ -16,6 +16,13 @@ All changes and upcoming features for Moovies.
 
 ## Release History
 
+### v1.1 (2026-11-26)
+
+- Added about 5,000 new titles.
+- Updated all download links.
+- Fixed title pages showing old link, because of cached chunk files after a data update.
+- add "latest added" filter to archive datatable and a new section in home to show latest added titles to archive 
+
 ### v1.0.0 (2026-11-2)
 
 - Updated download links. Added about 7K new titles.

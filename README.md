@@ -67,10 +67,10 @@ Instead, the project splits data into two forms:
 1. **Essential Metadata (`src/assets/data.json`)**:
    Contains lightweight records (`imdb_code`, `title`, `year`, `runtime`, `imdb_rate`, `imdb_votes`, `genres`, `version_added`). This file is bundled with the client application to enable client-side search, filtering, sorting, and pagination.
 
-2. **Detail Chunks (`public/data_chunks/chunk_000.json` ... `chunk_127.json`)**:
+2. **Detail Chunks (`public/data_chunks/chunk_NNN.<hash>.json`)**:
    Heavy fields (plot summaries, directors, writers, actors, and download links) are partitioned across 128 JSON files using a modulo hash on the title's IMDb ID.
 
-   When a user opens a title's page, the app fetches only that single chunk and caches it in memory.
+   `data.json` stores the exact filenames in `meta.chunk_files`, indexed by bucket number. When a user opens a title page, the app looks up the filename for that bucket, fetches that single chunk, and caches it in memory by URL. The filename changes when the chunk's JSON bytes change.
 
 ## Getting Started
 
