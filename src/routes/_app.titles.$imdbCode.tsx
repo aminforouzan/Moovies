@@ -26,7 +26,11 @@ export function clientLoader({ params }: LoaderFunctionArgs) {
     const record = site.titles.find((title) => title.imdb_code === imdbCode);
     if (!record) return { found: false } as const;
 
-    const details = await loadTitleDetails(imdbCode, record.title_type);
+    const details = await loadTitleDetails(
+      imdbCode,
+      site.meta.chunk_files,
+      record.title_type,
+    );
     if (!details) return { found: false } as const;
 
     return { found: true, record, details } as const;

@@ -74,6 +74,8 @@ export interface SiteMeta {
   all_genres: string[];
   version: string;
   last_updated: string;
+  /** Detail chunk filenames indexed by IMDb bucket. */
+  chunk_files: string[];
 }
 
 /** Root of `src/assets/data.json` */
@@ -95,7 +97,7 @@ export interface TitleChunkEntry {
   plot: string | null;
 }
 
-/** A whole `chunk_NNN.json`: a top-level array, not an object. */
+/** The top-level array in a detail chunk JSON file. */
 export type TitleChunkFile = TitleChunkEntry[];
 
 interface TitleDetailsBase {

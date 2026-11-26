@@ -16,7 +16,7 @@ What it does, in order
             days. List as many keys as you like in _pipeline/omdb_key.txt -
             each key spends its own daily budget before the next one starts.
  6. WRITE   data.json               (meta + titles)
-            chunks/chunk_000..127.json  (imdb_code + links + OMDb fields)
+            data_chunks/chunk_NNN.<hash>.json  (imdb_code + links + OMDb fields)
 
 Usage
 -----
@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
 import json
 import os
 import re
@@ -557,10 +558,12 @@ def build_titles(records, basics, ratings, baseline, current_version, baseline_v
 
 def write_data_json(meta, titles):
     payload = {"meta": meta, "titles": titles}
-    DATA_JSON.write_text(
+    tmp = DATA_JSON.with_suffix(".tmp")
+    tmp.write_text(
         json.dumps(payload, ensure_ascii=False, indent=None, separators=(",", ":")),
         encoding="utf-8",
     )
+    os.replace(tmp, DATA_JSON)
 
 
 def write_chunks(titles, links_by_code, omdb):
@@ -585,20 +588,29 @@ def write_chunks(titles, links_by_code, omdb):
             }
         )
 
-    # drop stale chunk files from a previous run
-    for old in CHUNKS_DIR.glob("chunk_*.json"):
-        try:
-            old.unlink()
-        except OSError:
-            pass
-
+    chunk_files = []
     for i, bucket in enumerate(buckets):
-        path = CHUNKS_DIR / f"chunk_{i:03d}.json"
-        path.write_text(
-            json.dumps(bucket, ensure_ascii=False, separators=(",", ":")),
-            encoding="utf-8",
-        )
-    return buckets
+        payload = json.dumps(
+            bucket, ensure_ascii=False, separators=(",", ":")
+        ).encode("utf-8")
+        digest = hashlib.sha256(payload).hexdigest()[:16]
+        filename = f"chunk_{i:03d}.{digest}.json"
+        path = CHUNKS_DIR / filename
+        if not path.exists() or path.read_bytes() != payload:
+            tmp = path.with_suffix(".tmp")
+            tmp.write_bytes(payload)
+            os.replace(tmp, path)
+        chunk_files.append(filename)
+    return chunk_files, [len(bucket) for bucket in buckets]
+
+
+def remove_superseded_chunks(chunk_files):
+    current = set(chunk_files)
+    for path in CHUNKS_DIR.glob("chunk_*.json"):
+        if path.name not in current and re.fullmatch(
+            r"chunk_[0-9]{3}(?:\.[0-9a-f]{16})?\.json", path.name
+        ):
+            path.unlink(missing_ok=True)
 
 
 # =====================================================================
@@ -1073,7 +1085,7 @@ def repair_posters(titles):
               + (f", {gone} gone upstream" if gone else ""))
 
 
-def verify_pipeline(titles, unmatched=None):
+def verify_pipeline(titles, chunk_files, unmatched=None):
     """Cross-check data.json, chunks/, OMDb cache, and posters/ for mismatches.
 
     Writes a full report to _pipeline/verification_report.txt and prints
@@ -1094,17 +1106,13 @@ def verify_pipeline(titles, unmatched=None):
     # ---- load chunk codes ----
     chunk_codes = set()
     chunk_entries = {}
-    if CHUNKS_DIR.exists():
-        for f in CHUNKS_DIR.glob("chunk_*.json"):
-            try:
-                entries = json.loads(f.read_text(encoding="utf-8"))
-                for entry in entries:
-                    code = entry.get("imdb_code")
-                    if code:
-                        chunk_codes.add(code)
-                        chunk_entries[code] = entry
-            except (json.JSONDecodeError, OSError):
-                pass
+    for filename in chunk_files:
+        entries = json.loads((CHUNKS_DIR / filename).read_text(encoding="utf-8"))
+        for entry in entries:
+            code = entry.get("imdb_code")
+            if code:
+                chunk_codes.add(code)
+                chunk_entries[code] = entry
 
     # ---- load cache codes ----
     cache_codes = set()
@@ -1410,13 +1418,15 @@ def main(argv=None):
     # if this run added nothing, the version does not move
     final_version = new_version if stats["new"] else baseline_version
     meta = build_meta(titles, final_version)
+    chunk_files, chunk_sizes = write_chunks(titles, links_by_code, omdb)
+    meta["chunk_files"] = chunk_files
     write_data_json(meta, titles)
-    buckets = write_chunks(titles, links_by_code, omdb)
+    remove_superseded_chunks(chunk_files)
 
     print(f"  data.json          {DATA_JSON.stat().st_size / 1e6:.2f} MB "
           f"({meta['total_num']} titles)")
     print(f"  chunks/            {CHUNK_COUNT} files, "
-          f"sizes {min(len(b) for b in buckets)}-{max(len(b) for b in buckets)}")
+          f"sizes {min(chunk_sizes)}-{max(chunk_sizes)}")
     print(f"  OMDb data merged into chunks: {len(omdb)} titles")
 
     poster_index = build_posters_index(titles)
@@ -1426,7 +1436,7 @@ def main(argv=None):
 
     # ---- 6. verify ----
     print("\n[6/6] verifying pipeline ...")
-    verify_pipeline(titles, unmatched)
+    verify_pipeline(titles, meta["chunk_files"], unmatched)
 
     print("\n" + "-" * 62)
     print(f"meta: {json.dumps(meta, ensure_ascii=False)}")

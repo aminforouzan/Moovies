@@ -33,18 +33,10 @@ export function chunkIndexFor(imdbCode: string): number | null {
   return id % CHUNK_COUNT;
 }
 
-/** `chunk_000.json` … `chunk_127.json` */
-export function chunkFileName(index: number): string {
-  if (!Number.isInteger(index) || index < 0 || index >= CHUNK_COUNT) {
-    throw new RangeError(`chunk index out of range: ${index}`);
-  }
-  return `chunk_${String(index).padStart(3, "0")}.json`;
-}
-
 /** Public url of a chunk, honouring a non-root deploy base. */
-export function chunkUrl(index: number): string {
+function chunkUrl(filename: string): string {
   const base = import.meta.env.BASE_URL || "/";
-  return `${base.replace(/\/+$/, "")}/${CHUNK_DIR}/${chunkFileName(index)}`;
+  return `${base.replace(/\/+$/, "")}/${CHUNK_DIR}/${filename}`;
 }
 
 /**
@@ -81,14 +73,13 @@ export function toTitleDetails(
     : { ...base, title_type: "movie", links: entry.links as MovieLink[] };
 }
 
-/** One settled or in-flight request per chunk. */
-const chunkCache = new Map<number, Promise<TitleChunkFile>>();
+/** One settled or in-flight request per chunk URL. */
+const chunkCache = new Map<string, Promise<TitleChunkFile>>();
 
-function loadChunk(index: number): Promise<TitleChunkFile> {
-  const cached = chunkCache.get(index);
+function loadChunk(url: string): Promise<TitleChunkFile> {
+  const cached = chunkCache.get(url);
   if (cached) return cached;
 
-  const url = chunkUrl(index);
   const request = fetch(url)
     .then((response) => {
       if (!response.ok) {
@@ -104,11 +95,11 @@ function loadChunk(index: number): Promise<TitleChunkFile> {
     })
     .catch((error: unknown) => {
       // Failures are never cached: a flaky network stays retryable.
-      chunkCache.delete(index);
+      if (chunkCache.get(url) === request) chunkCache.delete(url);
       throw error;
     });
 
-  chunkCache.set(index, request);
+  chunkCache.set(url, request);
   return request;
 }
 
@@ -119,12 +110,16 @@ function loadChunk(index: number): Promise<TitleChunkFile> {
  */
 export async function loadTitleDetails(
   imdbCode: string,
+  chunkFiles: readonly string[],
   titleType?: TitleType,
 ): Promise<TitleDetails | null> {
   const index = chunkIndexFor(imdbCode);
   if (index === null) return null;
 
-  const file = await loadChunk(index);
+  const filename = chunkFiles?.[index];
+  if (!filename) throw new Error(`Missing filename for detail chunk ${index}`);
+
+  const file = await loadChunk(chunkUrl(filename));
   const entry = file.find((item) => item.imdb_code === imdbCode);
 
   return entry ? toTitleDetails(entry, titleType) : null;
