@@ -1,10 +1,14 @@
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
-import type { FiltersUIData, SortTypes } from "./types";
+import type { FiltersUIData, SiteMeta, SortTypes, TitleRecord } from "./types";
 import { GENRE_FA } from "./genres";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
+}
+
+export function isNewlyAdded(title: TitleRecord, meta: SiteMeta) {
+  return title.version_added === meta.version;
 }
 
 /**

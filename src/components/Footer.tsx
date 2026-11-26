@@ -14,7 +14,7 @@ export function Footer() {
         <div className="mx-auto w-full max-w-[1664px] px-3 lg:px-4">
           <div className="flex flex-row items-center justify-between gap-3 py-3.5 text-xs">
             <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center sm:text-right">
-              <span>آخرین به‌روزرسانی: {lastUpdated}</span>
+              <span>به‌روزرسانی: {lastUpdated}</span>
               <span aria-hidden="true" className="text-muted-foreground/40">
                 •
               </span>
@@ -44,7 +44,7 @@ export function Footer() {
               onClick={scrollToTop}
               className="group inline-flex items-center gap-1 font-medium transition-colors hover:text-primary"
             >
-              <span>بازگشت به بالا</span>
+              <span>بالا</span>
               <ArrowUp
                 aria-hidden="true"
                 className="size-3.5 transition-transform group-hover:-translate-y-0.5"

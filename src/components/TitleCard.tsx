@@ -4,11 +4,12 @@ import { Star, ArrowDownToLine, Film, Tv, ImageOff } from "lucide-react";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
 import type { TitleRecord } from "@/lib/types";
-import { cn, faDigits, formatVotes } from "@/lib/utils";
+import { cn, faDigits, formatVotes, isNewlyAdded } from "@/lib/utils";
 import { useState, Fragment } from "react";
 import { genreLabel } from "@/lib/genres";
 import { HighlightTitle } from "./Filters/search/HighlightTitle";
 import { getPosterUrl } from "@/config/site";
+import siteData from "@/lib/data";
 
 export function TitleCard({ data }: { data: TitleRecord }) {
   const [searchParams] = useSearchParams();
@@ -30,22 +31,28 @@ export function TitleCard({ data }: { data: TitleRecord }) {
       >
         <div className="relative">
           {tries < MAX_POSTER_RETRIES ? (
-            <img
-              key={`${data.imdb_code}-${tries}`}
-              src={`${posterPath}?t=${tries}`}
-              alt={`${data.title} poster`}
-              width={300}
-              height={450}
-              onError={() => {
-                setTries(tries + 1);
-                if (tries === MAX_POSTER_RETRIES - 1) setLoaded(true);
-              }}
-              onLoad={() => setLoaded(true)}
-            />
+            <div className="overflow-hidden">
+              <img
+                className="transition-transform duration-300 ease-in-out hover:scale-105"
+                key={`${data.imdb_code}-${tries}`}
+                src={`${posterPath}?t=${tries}`}
+                alt={`${data.title} poster`}
+                width={300}
+                height={450}
+                onError={() => {
+                  setTries(tries + 1);
+                  if (tries === MAX_POSTER_RETRIES - 1) setLoaded(true);
+                }}
+                onLoad={() => setLoaded(true)}
+              />
+            </div>
           ) : (
             <div className="flex h-[450px] w-[300px] items-center justify-center bg-accent">
               <ImageOff />
             </div>
+          )}
+          {isNewlyAdded(data, siteData.meta) && (
+            <Badge className="absolute top-3 right-3">جدید</Badge>
           )}
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[13%] bg-linear-to-t from-black/70 via-black/55 to-transparent"></div>
           <div className="absolute bottom-0 z-20 flex w-full justify-between p-3">
@@ -70,7 +77,7 @@ export function TitleCard({ data }: { data: TitleRecord }) {
           </div>
 
           <div>
-            <div className="my-2 flex items-center gap-1.5 pb-2 text-sm text-muted-foreground flex-wrap">
+            <div className="my-2 flex flex-wrap items-center gap-1.5 pb-2 text-sm text-muted-foreground">
               <span>
                 {data.year &&
                   faDigits(data.year.split("-").reverse().join("-"))}
@@ -96,7 +103,7 @@ export function TitleCard({ data }: { data: TitleRecord }) {
                   className="rounded-lg text-base"
                   asChild
                 >
-                  <Link to={`/titles/${data.imdb_code}`} target="_blank">
+                  <Link to={`/titles/${data.imdb_code}`}>
                     دانلود
                     <ArrowDownToLine />
                   </Link>

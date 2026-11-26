@@ -4,6 +4,7 @@ import type {
   SiteMeta,
   TitleRecord,
 } from "@/lib/types";
+import { isNewlyAdded } from "@/lib/utils";
 
 const COMPARATORS: Record<
   DataTableState["sort"]["type"],
@@ -41,7 +42,7 @@ export function filterAndSortTitles(
 
   const filtered = titles.filter((item) => {
     // new added
-    if (filters.new_added && item.version_added !== meta.version) return false;
+    if (filters.new_added && !isNewlyAdded(item, meta)) return false;
     // search query
     if (query.length > 0 && !item.title.toLowerCase().includes(query)) {
       return false;

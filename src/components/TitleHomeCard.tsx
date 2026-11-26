@@ -1,9 +1,11 @@
 import { Link } from "react-router";
 import { ImageOff } from "lucide-react";
 import type { TitleRecord } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { cn, isNewlyAdded } from "@/lib/utils";
 import { useState } from "react";
 import { getPosterUrl } from "@/config/site";
+import { Badge } from "./ui/badge";
+import siteData from "@/lib/data";
 
 export function TitleHomeCard({
   data,
@@ -42,6 +44,9 @@ export function TitleHomeCard({
         )}
         {!loaded && tries < MAX_POSTER_RETRIES && (
           <div className="absolute inset-0 animate-pulse bg-accent" />
+        )}
+        {isNewlyAdded(data, siteData.meta) && (
+          <Badge className="absolute top-3 right-3">جدید</Badge>
         )}
       </div>
       <p
