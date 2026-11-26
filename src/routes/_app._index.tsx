@@ -22,6 +22,7 @@ import { faNumber } from "@/lib/utils";
 
 type HomeData = {
   meta: SiteMeta;
+  newlyAdded: TitleRecord[];
   section1: TitleRecord[];
   section2: TitleRecord[];
   section3: TitleRecord[];
@@ -33,7 +34,6 @@ type HomeData = {
 export function clientLoader() {
   const siteData: Promise<HomeData> = loadSiteData().then((site) => {
     const meta = site.meta;
-    const titles = site.titles;
     const currentYear = meta.max_year;
 
     function stateFor(
@@ -47,12 +47,13 @@ export function clientLoader() {
       };
     }
 
+    const newlyAdded = filterAndSortTitles(site, stateFor({ new_added: true })).slice(0, 9);
     const yearFilter = { year_range: { low: currentYear, high: currentYear } };
     const section1State = stateFor({ ...yearFilter, list_type: ["movie"] });
-    const section1 = filterAndSortTitles(titles, section1State).slice(0, 14);
+    const section1 = filterAndSortTitles(site, section1State).slice(0, 9);
 
     const section2State = stateFor({ ...yearFilter, list_type: ["series"] });
-    const section2 = filterAndSortTitles(titles, section2State).slice(0, 14);
+    const section2 = filterAndSortTitles(site, section2State).slice(0, 9);
 
     const section3State = {
       ...stateFor({
@@ -62,7 +63,7 @@ export function clientLoader() {
       }),
       sort: { type: "most-score", label: "بیش‌ترین‌ امتیاز" },
     } as DataTableState;
-    const section3 = filterAndSortTitles(titles, section3State).slice(0, 14);
+    const section3 = filterAndSortTitles(site, section3State).slice(0, 9);
 
     const section4State = {
       ...stateFor({
@@ -72,7 +73,7 @@ export function clientLoader() {
       }),
       sort: { type: "most-score", label: "بیش‌ترین‌ امتیاز" },
     } as DataTableState;
-    const section4 = filterAndSortTitles(titles, section4State).slice(0, 14);
+    const section4 = filterAndSortTitles(site, section4State).slice(0, 9);
 
     const section5State = {
       ...stateFor({
@@ -82,7 +83,7 @@ export function clientLoader() {
       }),
       sort: { type: "most-score", label: "بیش‌ترین‌ امتیاز" },
     } as DataTableState;
-    const section5 = filterAndSortTitles(titles, section5State).slice(0, 14);
+    const section5 = filterAndSortTitles(site, section5State).slice(0, 9);
 
     const section6State = {
       ...stateFor({
@@ -92,9 +93,9 @@ export function clientLoader() {
       }),
       sort: { type: "most-score", label: "بیش‌ترین‌ امتیاز" },
     } as DataTableState;
-    const section6 = filterAndSortTitles(titles, section6State).slice(0, 14);
+    const section6 = filterAndSortTitles(site, section6State).slice(0, 9);
 
-    return { meta, section1, section2, section3, section4, section5, section6 };
+    return { meta, newlyAdded, section1, section2, section3, section4, section5, section6 };
   });
   return { siteData };
 }
@@ -159,6 +160,11 @@ export default function HomeRoute() {
         <Await resolve={siteData}>
           {(data: HomeData) => (
             <main className="mx-auto min-h-[calc(100vh-80px)] w-full max-w-[1664px] min-w-0 px-4 py-5 md:px-5 md:py-6">
+              <Section
+                title="جدید اضافه شده"
+                items={data.newlyAdded}
+                moreTo="/archive?new-added=true&sort=most-vote"
+              />
               <Section
                 title={`فیلم‌های ${data.meta.max_year}`}
                 items={data.section1}

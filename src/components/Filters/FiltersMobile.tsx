@@ -18,6 +18,7 @@ import {
 import { useEffect } from "react";
 import { FilterMobileFooter } from "./footer/FilterMobileFooter";
 import { FilterWrapper } from "./wrapper/FilterWrapper";
+import { FilterSwitch } from "./FilterSwitch";
 import { SearchQueryChip } from "@/components/Filters/search/SearchQueryChip";
 import { Portal } from "@/Portal";
 
@@ -160,6 +161,8 @@ function ModalMain({ expandedFilter, setExpandedFilter }: ModalMainProps) {
       <SearchQueryChip />
       {FILTERS_UI.map((filter, idx) => {
         switch (filter.filter_type) {
+          case "switch":
+            return <FilterSwitch key={idx} filter={filter} />;
           case "check_box": {
             return (
               <div key={idx}>

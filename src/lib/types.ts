@@ -129,6 +129,7 @@ type FilterRange = {
 };
 
 export interface FiltersObj {
+  new_added: boolean;
   search_query: string;
   invalid?: boolean;
   imdb_votes_range: FilterRange;
@@ -229,15 +230,19 @@ export type FilterPillUI = {
 // later other types of Expandalbe filters might exist (range, etc ...)
 export type ExpandableFilters = FilterCheckBoxUI | FilterRangeUI | FilterPillUI;
 
-// later other types of non-Expandalbe filters might exist
-type nonExpandableFilters = never;
+export interface FilterSwitchUI {
+  key_in_filters: "new_added";
+  filter_type: "switch";
+  title: string;
+}
 
-export type FiltersUIData = ExpandableFilters | nonExpandableFilters;
+export type FiltersUIData = ExpandableFilters | FilterSwitchUI;
 
 export type DraftFiltersAction<
   K extends FilterCheckBoxKeys = FilterCheckBoxKeys,
 > =
   | { type: "RESET_DRAFT_FILTERS" }
+  | { type: "SET_NEW_ADDED"; payload: boolean }
   | {
       type: "TOGGLE_CHECKBOX";
       payload: {

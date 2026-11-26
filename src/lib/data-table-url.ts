@@ -27,6 +27,7 @@ export function rangeBounds(
 export function createDefaultFilters(meta: SiteMeta): FiltersObj {
   return {
     search_query: "",
+    new_added: false,
     invalid: false,
     imdb_votes_range: rangeBounds("imdb_votes_range", meta),
     imdb_rate_range: rangeBounds("imdb_rate_range", meta),
@@ -54,6 +55,11 @@ export function parseState(
   let filters = createDefaultFilters(meta);
 
   let valid = true;
+  
+  const newAdded = params.get("new-added");
+  if (newAdded === "true") filters.new_added = true;
+  else if (newAdded !== null && newAdded !== "false") valid = false;
+
   const q = params.get("q");
   filters.search_query = (q ?? "").trim();
 
@@ -175,6 +181,7 @@ export function stateToSearchParams(
   const defaults = createDefaultState(meta);
   const filters = state.filters;
   const params = new URLSearchParams();
+  if (filters.new_added) params.set("new-added", "true");
 
   const query = filters.search_query.trim();
   if (query.length > 0) params.set("q", query);

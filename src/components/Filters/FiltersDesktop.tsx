@@ -9,6 +9,7 @@ import {
 } from "../contexts/DraftFiltersContext";
 import { FilterDesktopFooter } from "./footer/FilterDesktopFooter";
 import { FilterWrapper } from "./wrapper/FilterWrapper";
+import { FilterSwitch } from "./FilterSwitch";
 
 export function FiltersDesktop() {
   // this state is used to force each filter to remount and reset it's initial states after every time the user clicks on "apply filters" or "clear filters"
@@ -40,6 +41,14 @@ export function FiltersDesktop() {
         {FILTERS_UI.map((filter, idx) => {
           const content: React.ReactNode[] = [];
           switch (filter.filter_type) {
+            case "switch":
+              content.push(
+                <FilterSwitch
+                  key={String(forceRemountKey) + String(idx)}
+                  filter={filter}
+                />,
+              );
+              break;
             case "range":
               content.push(
                 <FilterWrapper
@@ -73,10 +82,7 @@ export function FiltersDesktop() {
           }
           if (idx < FILTERS_UI.length - 1)
             content.push(
-              <HorizontalDivider
-                color="bg-border"
-                key={"divider" + idx}
-              />,
+              <HorizontalDivider color="bg-border" key={"divider" + idx} />,
             );
           return content;
         })}

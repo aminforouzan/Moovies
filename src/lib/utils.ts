@@ -127,6 +127,11 @@ export const FILTERS_UI = [
     title: "مدت زمان",
     filter_type: "range",
   },
+  {
+    key_in_filters: "new_added",
+    title: "جدید اضافه شده",
+    filter_type: "switch",
+  },
 ] satisfies FiltersUIData[];
 
 export const DEFAULT_SORT: SortTypes = {

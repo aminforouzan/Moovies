@@ -10,7 +10,7 @@ import { DraftFiltersProvider } from "@/components/contexts/DraftFiltersContext"
 import { filterAndSortTitles } from "@/lib/filter-and-sort";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { loadSiteData } from "@/lib/load-site-data";
-import type { SiteDataFile, TitleRecord } from "@/lib/types";
+import type { SiteDataFile } from "@/lib/types";
 
 type ArchiveLoaderData = { siteData: Promise<SiteDataFile> };
 
@@ -45,10 +45,10 @@ export default function ArchiveRoute() {
         >
           {(data: SiteDataFile) => (
             <DataTableProvider meta={data.meta}>
-                          <DraftFiltersProvider key={searchParams.toString()}>
-                            <ArchiveContent titles={data.titles} />
-                          </DraftFiltersProvider>
-                        </DataTableProvider>
+              <DraftFiltersProvider key={searchParams.toString()}>
+                <ArchiveContent data={data} />
+              </DraftFiltersProvider>
+            </DataTableProvider>
           )}
         </Await>
       </Suspense>
@@ -56,9 +56,9 @@ export default function ArchiveRoute() {
   );
 }
 
-function ArchiveContent({ titles }: { titles: TitleRecord[] }) {
+function ArchiveContent({ data }: { data: SiteDataFile }) {
   const dataTableState = useDataTable();
-  const displayTitles = filterAndSortTitles(titles, dataTableState);
+  const displayTitles = filterAndSortTitles(data, dataTableState);
 
   return (
     <main className="mx-auto max-w-416">

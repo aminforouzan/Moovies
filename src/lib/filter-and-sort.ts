@@ -1,4 +1,9 @@
-import type { DataTableState, TitleRecord } from "@/lib/types";
+import type {
+  DataTableState,
+  SiteDataFile,
+  SiteMeta,
+  TitleRecord,
+} from "@/lib/types";
 
 const COMPARATORS: Record<
   DataTableState["sort"]["type"],
@@ -14,7 +19,7 @@ const COMPARATORS: Record<
  * Pure: filters then sorts.
  */
 export function filterAndSortTitles(
-  titles: TitleRecord[],
+  { titles, meta }: SiteDataFile,
   state: DataTableState,
 ): TitleRecord[] {
   const filters = state.filters;
@@ -28,16 +33,15 @@ export function filterAndSortTitles(
     filters.imdb_rate_range.low,
     filters.imdb_rate_range.high,
   ];
-  const [lowYear, highYear] = [
-    filters.year_range.low,
-    filters.year_range.high,
-  ];
+  const [lowYear, highYear] = [filters.year_range.low, filters.year_range.high];
   const [lowRuntime, highRuntime] = [
     filters.runtime_range.low,
     filters.runtime_range.high,
   ];
 
   const filtered = titles.filter((item) => {
+    // new added
+    if (filters.new_added && item.version_added !== meta.version) return false;
     // search query
     if (query.length > 0 && !item.title.toLowerCase().includes(query)) {
       return false;
@@ -74,9 +78,9 @@ export function filterAndSortTitles(
     if (item.imdb_votes < lowVote || item.imdb_votes > highVote) return false;
     // num of rate check
     if (item.imdb_rate < lowRate || item.imdb_rate > highRate) return false;
-    // year check    
+    // year check
     if (item.year != null) {
-      const { start, end } = parseYear(item.year);
+      const { start, end } = parseYear(item.year, meta);
       if (start < lowYear || end > highYear) return false;
     }
     // runtime check
@@ -90,13 +94,19 @@ export function filterAndSortTitles(
   return filtered.sort(COMPARATORS[state.sort.type]);
 }
 
-function parseYear(value: string): { start: number; end: number } {
+function parseYear(
+  value: string,
+  meta: SiteMeta,
+): { start: number; end: number } {
   const trimmed = value.trim();
   if (trimmed.includes("-")) {
     const [startRaw, endRaw] = trimmed.split("-");
     const start = Number(startRaw);
     const end = endRaw ? Number(endRaw) : Infinity;
-    return { start: Number.isFinite(start) ? start : 0, end: Number.isFinite(end) ? end : Infinity };
+    return {
+      start: Number.isFinite(start) ? start : meta.min_year,
+      end: Number.isFinite(end) ? end : meta.max_year,
+    };
   }
   const n = Number(trimmed);
   return { start: n, end: n };

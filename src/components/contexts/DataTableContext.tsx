@@ -69,10 +69,8 @@ export function DataTableProvider({
 
   const dispatch = useCallback<DataTableDispatch>(
     (action) => {
-      const current = parseState(
-        new URLSearchParams(window.location.search),
-        meta,
-      );
+      const params = new URLSearchParams(window.location.search);
+      const current = parseState(params, meta);
       const next = dataTableReducer(current, action, meta);
       const query = stateToSearchParams(next, meta).toString();
       navigate({ search: query.length > 0 ? `?${query}` : "" });
