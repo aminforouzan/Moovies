@@ -16,6 +16,12 @@ All changes and upcoming features for Moovies.
 
 ## Release History
 
+### v1.2 (2026-12-07)
+
+- Added 69 new titles.
+- Updated 134 previous titles.
+- Updated all blocked download links.
+
 ### v1.1 (2026-11-26)
 
 - Added about 5,000 new titles.
